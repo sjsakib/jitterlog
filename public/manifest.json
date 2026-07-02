@@ -1,0 +1,17 @@
+{
+  "name": "My Coffee",
+  "short_name": "My Coffee",
+  "description": "Track your espresso shots — dose, grind, time, output, and rating.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5EDE3",
+  "theme_color": "#C4793A",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

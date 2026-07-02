@@ -1,0 +1,20 @@
+compatibility_date = "2026-07-02"
+main = "src/index.ts"
+name = "my-coffee-api"
+
+routes = [
+  { pattern = "jitterlog.sakib.dev", custom_domain = true }
+]
+
+[assets]
+binding = "ASSETS"
+directory = "../dist"
+
+[vars]
+RP_ID = "jitterlog.sakib.dev"
+RP_NAME = "My Coffee"
+
+[[d1_databases]]
+binding = "DB"
+database_id = "97eba305-4efb-4e70-aa5a-3529c4c13656"
+database_name = "coffee_db"
