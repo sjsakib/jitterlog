@@ -40,6 +40,10 @@ type ShotRow = {
   shot_time_sec: number
   output_grams: number
   rating: number
+  notes: string | null
+  grinder: string | null
+  machine: string | null
+  temperature_celsius: number | null
   created_at: string
 }
 
@@ -53,7 +57,7 @@ app.use('/api/*', async (c, next) => {
   await cors({
     origin: requestOrigin,
     credentials: true,
-    allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+    allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type'],
   })(c, next)
 })
@@ -221,7 +225,7 @@ app.get('/api/data/sync', async (c) => {
     .all<BeanRow>()
 
   const shots = await c.env.DB
-    .prepare('SELECT id, bean_id, dose_grams, grind_clicks, shot_time_sec, output_grams, rating, created_at FROM shots WHERE user_id = ?1 ORDER BY created_at DESC')
+    .prepare('SELECT id, bean_id, dose_grams, grind_clicks, shot_time_sec, output_grams, rating, notes, grinder, machine, temperature_celsius, created_at FROM shots WHERE user_id = ?1 ORDER BY created_at DESC')
     .bind(userId)
     .all<ShotRow>()
 
@@ -266,10 +270,25 @@ app.delete('/api/beans/:id', async (c) => {
 
 app.post('/api/shots', async (c) => {
   const userId = c.get('userId')
-  const shot = await c.req.json<{ id: string; beanId: string; createdAt: string; doseGrams: number; grindClicks: number; shotTimeSec: number; outputGrams: number; rating: number }>()
+  const shot = await c.req.json<{
+    id: string
+    beanId: string
+    createdAt: string
+    doseGrams: number
+    grindClicks: number
+    shotTimeSec: number
+    outputGrams: number
+    rating: number
+    notes?: string
+    grinder?: string
+    machine?: string
+    temperatureCelsius?: number
+  }>()
 
   await c.env.DB
-    .prepare('INSERT INTO shots (id, user_id, bean_id, dose_grams, grind_clicks, shot_time_sec, output_grams, rating, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)')
+    .prepare(
+      'INSERT INTO shots (id, user_id, bean_id, dose_grams, grind_clicks, shot_time_sec, output_grams, rating, notes, grinder, machine, temperature_celsius, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)',
+    )
     .bind(
       shot.id,
       userId,
@@ -279,9 +298,60 @@ app.post('/api/shots', async (c) => {
       shot.shotTimeSec,
       shot.outputGrams,
       shot.rating,
+      shot.notes ?? null,
+      shot.grinder ?? null,
+      shot.machine ?? null,
+      shot.temperatureCelsius ?? null,
       shot.createdAt,
     )
     .run()
+
+  return c.json({ ok: true })
+})
+
+app.put('/api/shots/:id', async (c) => {
+  const userId = c.get('userId')
+  const shotId = c.req.param('id')
+  const shot = await c.req.json<{
+    beanId: string
+    doseGrams: number
+    grindClicks: number
+    shotTimeSec: number
+    outputGrams: number
+    rating: number
+    notes?: string
+    grinder?: string
+    machine?: string
+    temperatureCelsius?: number
+  }>()
+
+  const result = await c.env.DB
+    .prepare(
+      `UPDATE shots
+       SET bean_id = ?1, dose_grams = ?2, grind_clicks = ?3, shot_time_sec = ?4,
+           output_grams = ?5, rating = ?6, notes = ?7, grinder = ?8, machine = ?9,
+           temperature_celsius = ?10
+       WHERE user_id = ?11 AND id = ?12`,
+    )
+    .bind(
+      shot.beanId,
+      shot.doseGrams,
+      shot.grindClicks,
+      shot.shotTimeSec,
+      shot.outputGrams,
+      shot.rating,
+      shot.notes ?? null,
+      shot.grinder ?? null,
+      shot.machine ?? null,
+      shot.temperatureCelsius ?? null,
+      userId,
+      shotId,
+    )
+    .run()
+
+  if ((result.meta.changes ?? 0) === 0) {
+    return c.json({ error: 'Shot not found' }, 404)
+  }
 
   return c.json({ ok: true })
 })
@@ -462,6 +532,10 @@ function mapShot(row: ShotRow) {
     shotTimeSec: row.shot_time_sec,
     outputGrams: row.output_grams,
     rating: row.rating,
+    notes: row.notes ?? undefined,
+    grinder: row.grinder ?? undefined,
+    machine: row.machine ?? undefined,
+    temperatureCelsius: row.temperature_celsius ?? undefined,
     createdAt: row.created_at,
   }
 }

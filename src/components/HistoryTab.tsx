@@ -1,9 +1,24 @@
+import { useMemo, useState } from 'react'
 import { useShots } from '../hooks/useShots'
 import { EmptyState } from './EmptyState'
+import { applyShotFilters, HistoryFilters, type ShotFilters } from './HistoryFilters'
 import { ShotCard } from './ShotCard'
 
-export function HistoryTab() {
+interface HistoryTabProps {
+  onEdited?: () => void
+}
+
+export function HistoryTab({ onEdited }: HistoryTabProps) {
   const shots = useShots() ?? []
+  const [filters, setFilters] = useState<ShotFilters>({
+    beanId: null,
+    minRating: null,
+  })
+
+  const filteredShots = useMemo(
+    () => applyShotFilters(shots, filters),
+    [shots, filters],
+  )
 
   return (
     <div className="flex flex-col gap-6">
@@ -12,15 +27,29 @@ export function HistoryTab() {
         <p className="mt-1 text-sm text-mocha">Your pulled shots</p>
       </div>
 
+      {shots.length > 0 && (
+        <HistoryFilters
+          filters={filters}
+          onChange={setFilters}
+          shotCount={shots.length}
+          filteredCount={filteredShots.length}
+        />
+      )}
+
       {shots.length === 0 ? (
         <EmptyState
           title="No shots yet"
           subtitle="Pull your first shot and log it here"
         />
+      ) : filteredShots.length === 0 ? (
+        <EmptyState
+          title="No matching shots"
+          subtitle="Try adjusting your filters"
+        />
       ) : (
         <div className="flex flex-col gap-3">
-          {shots.map((shot, i) => (
-            <ShotCard key={shot.id} shot={shot} index={i} />
+          {filteredShots.map((shot, i) => (
+            <ShotCard key={shot.id} shot={shot} index={i} onEdited={onEdited} />
           ))}
         </div>
       )}

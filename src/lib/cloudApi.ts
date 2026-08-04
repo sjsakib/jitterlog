@@ -60,6 +60,13 @@ export async function createCloudShot(shot: Shot): Promise<void> {
   })
 }
 
+export async function updateCloudShot(shot: Shot): Promise<void> {
+  await request(`/api/shots/${shot.id}`, {
+    method: 'PUT',
+    body: JSON.stringify(shot),
+  })
+}
+
 export async function removeCloudShot(id: string): Promise<void> {
   await request(`/api/shots/${id}`, { method: 'DELETE' })
 }

@@ -7,4 +7,8 @@ export interface Shot {
   shotTimeSec: number
   outputGrams: number
   rating: number
+  notes?: string
+  grinder?: string
+  machine?: string
+  temperatureCelsius?: number
 }

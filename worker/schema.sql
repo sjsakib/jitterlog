@@ -50,6 +50,10 @@ CREATE TABLE IF NOT EXISTS shots (
   shot_time_sec REAL NOT NULL,
   output_grams REAL NOT NULL,
   rating INTEGER NOT NULL,
+  notes TEXT,
+  grinder TEXT,
+  machine TEXT,
+  temperature_celsius REAL,
   created_at TEXT NOT NULL,
   FOREIGN KEY (bean_id) REFERENCES beans(id) ON DELETE RESTRICT,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE

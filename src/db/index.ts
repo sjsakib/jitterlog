@@ -8,6 +8,7 @@ import {
   getCloudSyncData,
   removeCloudBean,
   removeCloudShot,
+  updateCloudShot,
 } from '../lib/cloudApi'
 
 const LAST_BEAN_KEY = 'lastBeanId'
@@ -20,6 +21,10 @@ class CoffeeDB extends Dexie {
   constructor() {
     super('CoffeeTracker')
     this.version(1).stores({
+      beans: 'id, origin, roastLevel, createdAt',
+      shots: 'id, beanId, createdAt, rating',
+    })
+    this.version(2).stores({
       beans: 'id, origin, roastLevel, createdAt',
       shots: 'id, beanId, createdAt, rating',
     })
@@ -104,6 +109,21 @@ export async function addShot(data: Omit<Shot, 'id' | 'createdAt'>): Promise<Sho
   await db.shots.add(shot)
   setLastBeanId(data.beanId)
   return shot
+}
+
+export async function updateShot(id: string, data: Partial<Omit<Shot, 'id' | 'createdAt'>>): Promise<Shot> {
+  const existing = await db.shots.get(id)
+  if (!existing) throw new Error('Shot not found')
+
+  const updated: Shot = { ...existing, ...data }
+
+  if (cloudSyncEnabled) {
+    await updateCloudShot(updated)
+  }
+
+  await db.shots.put(updated)
+  if (data.beanId) setLastBeanId(data.beanId)
+  return updated
 }
 
 export async function deleteShot(id: string): Promise<void> {

@@ -69,7 +69,9 @@ function App() {
         />
         {activeTab === 'log' && <LogShotForm onSaved={handleSaved} />}
         {activeTab === 'beans' && <BeansTab />}
-        {activeTab === 'history' && <HistoryTab />}
+        {activeTab === 'history' && (
+          <HistoryTab onEdited={() => setToast('Shot updated')} />
+        )}
       </Layout>
       <Toast message={toast} onDismiss={() => setToast(null)} />
     </>

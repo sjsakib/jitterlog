@@ -1,4 +1,5 @@
-import { Bean, Clock, Coffee } from 'lucide-react'
+import { Clock, Coffee } from 'lucide-react'
+import { CoffeeBeanIcon } from './icons/CoffeeBeanIcon'
 
 export type Tab = 'log' | 'beans' | 'history'
 
@@ -7,17 +8,35 @@ interface BottomNavProps {
   onChange: (tab: Tab) => void
 }
 
-const TABS: { id: Tab; label: string; icon: typeof Coffee }[] = [
-  { id: 'log', label: 'Log', icon: Coffee },
-  { id: 'beans', label: 'Beans', icon: Bean },
-  { id: 'history', label: 'History', icon: Clock },
+function TabIcon({
+  tab,
+  active,
+}: {
+  tab: Tab
+  active: boolean
+}) {
+  const strokeWidth = active ? 2.5 : 2
+
+  if (tab === 'beans') {
+    return <CoffeeBeanIcon size={18} strokeWidth={strokeWidth} />
+  }
+  if (tab === 'history') {
+    return <Clock size={18} strokeWidth={strokeWidth} />
+  }
+  return <Coffee size={18} strokeWidth={strokeWidth} />
+}
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'log', label: 'Log' },
+  { id: 'beans', label: 'Beans' },
+  { id: 'history', label: 'History' },
 ]
 
 export function BottomNav({ active, onChange }: BottomNavProps) {
   return (
     <nav className="fixed bottom-6 left-1/2 z-40 -translate-x-1/2">
       <div className="flex items-center gap-1 rounded-full border border-white/40 bg-white/70 px-2 py-2 shadow-lg backdrop-blur-xl">
-        {TABS.map(({ id, label, icon: Icon }) => {
+        {TABS.map(({ id, label }) => {
           const isActive = active === id
           return (
             <button
@@ -30,7 +49,7 @@ export function BottomNav({ active, onChange }: BottomNavProps) {
                   : 'text-mocha hover:bg-latte/50'
               }`}
             >
-              <Icon size={18} strokeWidth={isActive ? 2.5 : 2} />
+              <TabIcon tab={id} active={isActive} />
               {label}
             </button>
           )
