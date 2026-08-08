@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { updateShot } from '../db'
+import { useMachine } from '../hooks/useMachines'
 import { formatRatio } from '../lib/ratio'
 import type { Shot } from '../types/shot'
 import { BeanPicker } from './BeanPicker'
+import { GrinderPicker } from './GrinderPicker'
+import { MachinePicker } from './MachinePicker'
 import { MetricInput } from './MetricInput'
 import { StarRating } from './StarRating'
+import { TemperatureInput } from './TemperatureInput'
 
 interface EditShotSheetProps {
   shot: Shot | null
@@ -21,30 +25,32 @@ function parsePositive(value: string): number | null {
 
 export function EditShotSheet({ shot, onClose, onSaved }: EditShotSheetProps) {
   const [beanId, setBeanId] = useState<string | null>(null)
+  const [grinderId, setGrinderId] = useState<string | null>(null)
+  const [machineId, setMachineId] = useState<string | null>(null)
+  const [temperature, setTemperature] = useState('')
   const [dose, setDose] = useState('')
   const [grind, setGrind] = useState('')
   const [time, setTime] = useState('')
   const [output, setOutput] = useState('')
   const [rating, setRating] = useState(0)
   const [notes, setNotes] = useState('')
-  const [grinder, setGrinder] = useState('')
-  const [machine, setMachine] = useState('')
-  const [temperature, setTemperature] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
+
+  const selectedMachine = useMachine(machineId ?? undefined)
 
   useEffect(() => {
     if (!shot) return
     setBeanId(shot.beanId)
+    setGrinderId(shot.grinderId ?? null)
+    setMachineId(shot.machineId ?? null)
+    setTemperature(shot.temperature ?? '')
     setDose(String(shot.doseGrams))
     setGrind(String(shot.grindClicks))
     setTime(String(shot.shotTimeSec))
     setOutput(String(shot.outputGrams))
     setRating(shot.rating)
     setNotes(shot.notes ?? '')
-    setGrinder(shot.grinder ?? '')
-    setMachine(shot.machine ?? '')
-    setTemperature(shot.temperatureCelsius ? String(shot.temperatureCelsius) : '')
     setErrors({})
   }, [shot])
 
@@ -53,6 +59,11 @@ export function EditShotSheet({ shot, onClose, onSaved }: EditShotSheetProps) {
   const doseNum = parsePositive(dose)
   const outputNum = parsePositive(output)
   const ratio = doseNum && outputNum ? formatRatio(doseNum, outputNum) : null
+
+  function handleMachineChange(id: string | null) {
+    setMachineId(id)
+    if (id !== shot?.machineId) setTemperature('')
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -65,12 +76,26 @@ export function EditShotSheet({ shot, onClose, onSaved }: EditShotSheetProps) {
     if (!parsePositive(output)) nextErrors.output = 'Enter output weight'
     if (rating < 1) nextErrors.rating = 'Rate your shot'
 
+    const tempValue = temperature.trim()
+    let normalizedTemp: string | undefined
+    if (tempValue) {
+      if (selectedMachine?.temperatureMode === 'preset') {
+        normalizedTemp = tempValue
+      } else {
+        const celsius = parsePositive(tempValue)
+        if (!celsius) {
+          nextErrors.temperature = 'Enter a valid temperature'
+          setErrors(nextErrors)
+          return
+        }
+        normalizedTemp = String(celsius)
+      }
+    }
+
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors)
       return
     }
-
-    const temp = temperature.trim() ? parsePositive(temperature) : null
 
     setSaving(true)
     try {
@@ -82,9 +107,9 @@ export function EditShotSheet({ shot, onClose, onSaved }: EditShotSheetProps) {
         outputGrams: parsePositive(output)!,
         rating,
         notes: notes.trim() || undefined,
-        grinder: grinder.trim() || undefined,
-        machine: machine.trim() || undefined,
-        temperatureCelsius: temp ?? undefined,
+        grinderId: grinderId ?? undefined,
+        machineId: machineId ?? undefined,
+        temperature: normalizedTemp,
       })
       onSaved?.()
       onClose()
@@ -116,6 +141,16 @@ export function EditShotSheet({ shot, onClose, onSaved }: EditShotSheetProps) {
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
           <BeanPicker value={beanId} onChange={setBeanId} error={errors.bean} />
+          <GrinderPicker value={grinderId} onChange={setGrinderId} />
+          <MachinePicker value={machineId} onChange={handleMachineChange} />
+          <TemperatureInput
+            machine={selectedMachine}
+            value={temperature}
+            onChange={setTemperature}
+          />
+          {errors.temperature && (
+            <p className="-mt-3 text-xs text-red-600">{errors.temperature}</p>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <MetricInput label="Dose" unit="grams" value={dose} onChange={setDose} error={errors.dose} />
@@ -129,25 +164,6 @@ export function EditShotSheet({ shot, onClose, onSaved }: EditShotSheetProps) {
               Ratio: {ratio}
             </p>
           )}
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {[
-              { label: 'Grinder', value: grinder, onChange: setGrinder },
-              { label: 'Machine', value: machine, onChange: setMachine },
-              { label: 'Temp (°C)', value: temperature, onChange: setTemperature },
-            ].map(({ label, value, onChange }) => (
-              <div key={label}>
-                <label className="mb-1 block text-xs font-medium uppercase tracking-wider text-mocha">
-                  {label}
-                </label>
-                <input
-                  value={value}
-                  onChange={(e) => onChange(e.target.value)}
-                  className="w-full rounded-xl border border-transparent bg-latte/40 px-3 py-2.5 text-sm text-espresso outline-none focus:ring-2 focus:ring-caramel"
-                />
-              </div>
-            ))}
-          </div>
 
           <div>
             <label className="mb-2 block text-xs font-medium uppercase tracking-wider text-mocha">

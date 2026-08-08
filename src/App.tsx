@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { BeansTab } from './components/BeansTab'
+import { GearTab } from './components/GearTab'
 import type { Tab } from './components/BottomNav'
 import { HistoryTab } from './components/HistoryTab'
 import { Layout } from './components/Layout'
@@ -68,9 +68,12 @@ function App() {
           onLogout={handleLogout}
         />
         {activeTab === 'log' && <LogShotForm onSaved={handleSaved} />}
-        {activeTab === 'beans' && <BeansTab />}
+        {activeTab === 'gear' && <GearTab />}
         {activeTab === 'history' && (
-          <HistoryTab onEdited={() => setToast('Shot updated')} />
+          <HistoryTab
+            onEdited={() => setToast('Shot updated')}
+            onCopied={() => setToast('Copied to clipboard')}
+          />
         )}
       </Layout>
       <Toast message={toast} onDismiss={() => setToast(null)} />

@@ -32,6 +32,21 @@ type BeanRow = {
   created_at: string
 }
 
+type GrinderRow = {
+  id: string
+  name: string
+  brand: string | null
+  created_at: string
+}
+
+type MachineRow = {
+  id: string
+  name: string
+  brand: string | null
+  temperature_mode: string
+  created_at: string
+}
+
 type ShotRow = {
   id: string
   bean_id: string
@@ -41,9 +56,9 @@ type ShotRow = {
   output_grams: number
   rating: number
   notes: string | null
-  grinder: string | null
-  machine: string | null
-  temperature_celsius: number | null
+  grinder_id: string | null
+  machine_id: string | null
+  temperature: string | null
   created_at: string
 }
 
@@ -215,6 +230,8 @@ app.post('/api/auth/logout', async (c) => {
 
 app.use('/api/data/*', requireAuth)
 app.use('/api/beans/*', requireAuth)
+app.use('/api/grinders/*', requireAuth)
+app.use('/api/machines/*', requireAuth)
 app.use('/api/shots/*', requireAuth)
 
 app.get('/api/data/sync', async (c) => {
@@ -224,13 +241,25 @@ app.get('/api/data/sync', async (c) => {
     .bind(userId)
     .all<BeanRow>()
 
+  const grinders = await c.env.DB
+    .prepare('SELECT id, name, brand, created_at FROM grinders WHERE user_id = ?1 ORDER BY created_at DESC')
+    .bind(userId)
+    .all<GrinderRow>()
+
+  const machines = await c.env.DB
+    .prepare('SELECT id, name, brand, temperature_mode, created_at FROM machines WHERE user_id = ?1 ORDER BY created_at DESC')
+    .bind(userId)
+    .all<MachineRow>()
+
   const shots = await c.env.DB
-    .prepare('SELECT id, bean_id, dose_grams, grind_clicks, shot_time_sec, output_grams, rating, notes, grinder, machine, temperature_celsius, created_at FROM shots WHERE user_id = ?1 ORDER BY created_at DESC')
+    .prepare('SELECT id, bean_id, dose_grams, grind_clicks, shot_time_sec, output_grams, rating, notes, grinder_id, machine_id, temperature, created_at FROM shots WHERE user_id = ?1 ORDER BY created_at DESC')
     .bind(userId)
     .all<ShotRow>()
 
   return c.json({
     beans: (beans.results ?? []).map(mapBean),
+    grinders: (grinders.results ?? []).map(mapGrinder),
+    machines: (machines.results ?? []).map(mapMachine),
     shots: (shots.results ?? []).map(mapShot),
   })
 })
@@ -268,6 +297,87 @@ app.delete('/api/beans/:id', async (c) => {
   return c.json({ ok: true })
 })
 
+app.post('/api/grinders', async (c) => {
+  const userId = c.get('userId')
+  const grinder = await c.req.json<{ id: string; name: string; brand?: string; createdAt: string }>()
+
+  await c.env.DB
+    .prepare('INSERT INTO grinders (id, user_id, name, brand, created_at) VALUES (?1, ?2, ?3, ?4, ?5)')
+    .bind(grinder.id, userId, grinder.name, grinder.brand ?? null, grinder.createdAt)
+    .run()
+
+  return c.json({ ok: true })
+})
+
+app.delete('/api/grinders/:id', async (c) => {
+  const userId = c.get('userId')
+  const grinderId = c.req.param('id')
+
+  const countResult = await c.env.DB
+    .prepare('SELECT COUNT(*) as count FROM shots WHERE user_id = ?1 AND grinder_id = ?2')
+    .bind(userId, grinderId)
+    .first<{ count: number }>()
+
+  if ((countResult?.count ?? 0) > 0) {
+    return c.json({ ok: false, reason: 'This grinder has logged shots — delete those first' }, 400)
+  }
+
+  await c.env.DB
+    .prepare('DELETE FROM grinders WHERE user_id = ?1 AND id = ?2')
+    .bind(userId, grinderId)
+    .run()
+
+  return c.json({ ok: true })
+})
+
+app.post('/api/machines', async (c) => {
+  const userId = c.get('userId')
+  const machine = await c.req.json<{
+    id: string
+    name: string
+    brand?: string
+    temperatureMode: string
+    createdAt: string
+  }>()
+
+  await c.env.DB
+    .prepare(
+      'INSERT INTO machines (id, user_id, name, brand, temperature_mode, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)',
+    )
+    .bind(
+      machine.id,
+      userId,
+      machine.name,
+      machine.brand ?? null,
+      machine.temperatureMode,
+      machine.createdAt,
+    )
+    .run()
+
+  return c.json({ ok: true })
+})
+
+app.delete('/api/machines/:id', async (c) => {
+  const userId = c.get('userId')
+  const machineId = c.req.param('id')
+
+  const countResult = await c.env.DB
+    .prepare('SELECT COUNT(*) as count FROM shots WHERE user_id = ?1 AND machine_id = ?2')
+    .bind(userId, machineId)
+    .first<{ count: number }>()
+
+  if ((countResult?.count ?? 0) > 0) {
+    return c.json({ ok: false, reason: 'This machine has logged shots — delete those first' }, 400)
+  }
+
+  await c.env.DB
+    .prepare('DELETE FROM machines WHERE user_id = ?1 AND id = ?2')
+    .bind(userId, machineId)
+    .run()
+
+  return c.json({ ok: true })
+})
+
 app.post('/api/shots', async (c) => {
   const userId = c.get('userId')
   const shot = await c.req.json<{
@@ -280,14 +390,14 @@ app.post('/api/shots', async (c) => {
     outputGrams: number
     rating: number
     notes?: string
-    grinder?: string
-    machine?: string
-    temperatureCelsius?: number
+    grinderId?: string
+    machineId?: string
+    temperature?: string
   }>()
 
   await c.env.DB
     .prepare(
-      'INSERT INTO shots (id, user_id, bean_id, dose_grams, grind_clicks, shot_time_sec, output_grams, rating, notes, grinder, machine, temperature_celsius, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)',
+      'INSERT INTO shots (id, user_id, bean_id, dose_grams, grind_clicks, shot_time_sec, output_grams, rating, notes, grinder_id, machine_id, temperature, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)',
     )
     .bind(
       shot.id,
@@ -299,9 +409,9 @@ app.post('/api/shots', async (c) => {
       shot.outputGrams,
       shot.rating,
       shot.notes ?? null,
-      shot.grinder ?? null,
-      shot.machine ?? null,
-      shot.temperatureCelsius ?? null,
+      shot.grinderId ?? null,
+      shot.machineId ?? null,
+      shot.temperature ?? null,
       shot.createdAt,
     )
     .run()
@@ -320,17 +430,17 @@ app.put('/api/shots/:id', async (c) => {
     outputGrams: number
     rating: number
     notes?: string
-    grinder?: string
-    machine?: string
-    temperatureCelsius?: number
+    grinderId?: string
+    machineId?: string
+    temperature?: string
   }>()
 
   const result = await c.env.DB
     .prepare(
       `UPDATE shots
        SET bean_id = ?1, dose_grams = ?2, grind_clicks = ?3, shot_time_sec = ?4,
-           output_grams = ?5, rating = ?6, notes = ?7, grinder = ?8, machine = ?9,
-           temperature_celsius = ?10
+           output_grams = ?5, rating = ?6, notes = ?7, grinder_id = ?8, machine_id = ?9,
+           temperature = ?10
        WHERE user_id = ?11 AND id = ?12`,
     )
     .bind(
@@ -341,9 +451,9 @@ app.put('/api/shots/:id', async (c) => {
       shot.outputGrams,
       shot.rating,
       shot.notes ?? null,
-      shot.grinder ?? null,
-      shot.machine ?? null,
-      shot.temperatureCelsius ?? null,
+      shot.grinderId ?? null,
+      shot.machineId ?? null,
+      shot.temperature ?? null,
       userId,
       shotId,
     )
@@ -523,6 +633,25 @@ function mapBean(row: BeanRow) {
   }
 }
 
+function mapGrinder(row: GrinderRow) {
+  return {
+    id: row.id,
+    name: row.name,
+    brand: row.brand ?? undefined,
+    createdAt: row.created_at,
+  }
+}
+
+function mapMachine(row: MachineRow) {
+  return {
+    id: row.id,
+    name: row.name,
+    brand: row.brand ?? undefined,
+    temperatureMode: row.temperature_mode,
+    createdAt: row.created_at,
+  }
+}
+
 function mapShot(row: ShotRow) {
   return {
     id: row.id,
@@ -533,9 +662,9 @@ function mapShot(row: ShotRow) {
     outputGrams: row.output_grams,
     rating: row.rating,
     notes: row.notes ?? undefined,
-    grinder: row.grinder ?? undefined,
-    machine: row.machine ?? undefined,
-    temperatureCelsius: row.temperature_celsius ?? undefined,
+    grinderId: row.grinder_id ?? undefined,
+    machineId: row.machine_id ?? undefined,
+    temperature: row.temperature ?? undefined,
     createdAt: row.created_at,
   }
 }

@@ -1,7 +1,6 @@
-import { Clock, Coffee } from 'lucide-react'
-import { CoffeeBeanIcon } from './icons/CoffeeBeanIcon'
+import { Clock, Coffee, Wrench } from 'lucide-react'
 
-export type Tab = 'log' | 'beans' | 'history'
+export type Tab = 'log' | 'gear' | 'history'
 
 interface BottomNavProps {
   active: Tab
@@ -17,8 +16,8 @@ function TabIcon({
 }) {
   const strokeWidth = active ? 2.5 : 2
 
-  if (tab === 'beans') {
-    return <CoffeeBeanIcon size={18} strokeWidth={strokeWidth} />
+  if (tab === 'gear') {
+    return <Wrench size={18} strokeWidth={strokeWidth} />
   }
   if (tab === 'history') {
     return <Clock size={18} strokeWidth={strokeWidth} />
@@ -28,7 +27,7 @@ function TabIcon({
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'log', label: 'Log' },
-  { id: 'beans', label: 'Beans' },
+  { id: 'gear', label: 'Gear' },
   { id: 'history', label: 'History' },
 ]
 

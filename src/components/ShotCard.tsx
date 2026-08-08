@@ -1,10 +1,16 @@
 import { useState } from 'react'
-import { Droplets, Pencil, Ratio, Settings2, Thermometer, Timer, Trash2, Weight } from 'lucide-react'
+import { Copy, Droplets, Pencil, Ratio, Settings2, Thermometer, Timer, Trash2, Weight } from 'lucide-react'
 import { deleteShot } from '../db'
 import { useBean } from '../hooks/useBeans'
+import { useGrinder } from '../hooks/useGrinders'
+import { useMachine } from '../hooks/useMachines'
 import { beanLabel } from '../types/bean'
+import { grinderLabel } from '../types/grinder'
+import { machineLabel } from '../types/machine'
 import type { Shot } from '../types/shot'
+import { formatShotText } from '../lib/formatShotText'
 import { formatRatio } from '../lib/ratio'
+import { temperatureForMachine } from '../lib/temperature'
 import { EditShotSheet } from './EditShotSheet'
 import { RoastChip } from './RoastChip'
 import { StarDisplay } from './StarRating'
@@ -13,6 +19,7 @@ interface ShotCardProps {
   shot: Shot
   index: number
   onEdited?: () => void
+  onCopied?: () => void
 }
 
 const RATING_COLORS = [
@@ -35,12 +42,21 @@ function formatRelativeTime(iso: string): string {
   return new Date(iso).toLocaleDateString()
 }
 
-export function ShotCard({ shot, index, onEdited }: ShotCardProps) {
+export function ShotCard({ shot, index, onEdited, onCopied }: ShotCardProps) {
   const bean = useBean(shot.beanId)
+  const grinder = useGrinder(shot.grinderId)
+  const machine = useMachine(shot.machineId)
   const [confirming, setConfirming] = useState(false)
   const [editing, setEditing] = useState(false)
   const accentColor = RATING_COLORS[shot.rating - 1] ?? RATING_COLORS[0]
   const ratio = formatRatio(shot.doseGrams, shot.outputGrams)
+  const tempLabel = temperatureForMachine(machine, shot.temperature)
+
+  async function handleCopy() {
+    const text = formatShotText(shot, bean, grinder, machine)
+    await navigator.clipboard.writeText(text)
+    onCopied?.()
+  }
 
   async function handleDelete() {
     await deleteShot(shot.id)
@@ -80,6 +96,14 @@ export function ShotCard({ shot, index, onEdited }: ShotCardProps) {
               <div className="flex flex-col items-end gap-2">
                 <StarDisplay rating={shot.rating} />
                 <div className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy()}
+                    className="flex min-h-9 min-w-9 items-center justify-center rounded-full text-mocha/50 hover:bg-latte/50 hover:text-mocha"
+                    aria-label="Copy shot details"
+                  >
+                    <Copy size={16} />
+                  </button>
                   <button
                     type="button"
                     onClick={() => setEditing(true)}
@@ -140,22 +164,22 @@ export function ShotCard({ shot, index, onEdited }: ShotCardProps) {
               ))}
             </div>
 
-            {(shot.grinder || shot.machine || shot.temperatureCelsius) && (
+            {(grinder || machine || tempLabel) && (
               <div className="flex flex-wrap gap-2 text-xs text-mocha">
-                {shot.grinder && (
+                {grinder && (
                   <span className="rounded-full bg-latte/50 px-2.5 py-1">
-                    {shot.grinder}
+                    {grinderLabel(grinder)}
                   </span>
                 )}
-                {shot.machine && (
+                {machine && (
                   <span className="rounded-full bg-latte/50 px-2.5 py-1">
-                    {shot.machine}
+                    {machineLabel(machine)}
                   </span>
                 )}
-                {shot.temperatureCelsius && (
+                {tempLabel && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-latte/50 px-2.5 py-1">
                     <Thermometer size={12} />
-                    {shot.temperatureCelsius}°C
+                    {tempLabel}
                   </span>
                 )}
               </div>

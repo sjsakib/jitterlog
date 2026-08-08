@@ -8,7 +8,8 @@ export interface Shot {
   outputGrams: number
   rating: number
   notes?: string
-  grinder?: string
-  machine?: string
-  temperatureCelsius?: number
+  grinderId?: string
+  machineId?: string
+  /** Celsius degrees as "93" or preset as "low" | "med" | "high" */
+  temperature?: string
 }

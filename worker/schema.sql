@@ -41,6 +41,25 @@ CREATE TABLE IF NOT EXISTS beans (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS grinders (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  brand TEXT,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS machines (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  brand TEXT,
+  temperature_mode TEXT NOT NULL DEFAULT 'celsius',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS shots (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,
@@ -51,14 +70,18 @@ CREATE TABLE IF NOT EXISTS shots (
   output_grams REAL NOT NULL,
   rating INTEGER NOT NULL,
   notes TEXT,
-  grinder TEXT,
-  machine TEXT,
-  temperature_celsius REAL,
+  grinder_id TEXT,
+  machine_id TEXT,
+  temperature TEXT,
   created_at TEXT NOT NULL,
   FOREIGN KEY (bean_id) REFERENCES beans(id) ON DELETE RESTRICT,
+  FOREIGN KEY (grinder_id) REFERENCES grinders(id) ON DELETE SET NULL,
+  FOREIGN KEY (machine_id) REFERENCES machines(id) ON DELETE SET NULL,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS idx_beans_user_created ON beans(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_grinders_user_created ON grinders(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_machines_user_created ON machines(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_shots_user_created ON shots(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_shots_user_bean ON shots(user_id, bean_id);

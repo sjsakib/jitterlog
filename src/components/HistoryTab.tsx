@@ -6,9 +6,10 @@ import { ShotCard } from './ShotCard'
 
 interface HistoryTabProps {
   onEdited?: () => void
+  onCopied?: () => void
 }
 
-export function HistoryTab({ onEdited }: HistoryTabProps) {
+export function HistoryTab({ onEdited, onCopied }: HistoryTabProps) {
   const shots = useShots() ?? []
   const [filters, setFilters] = useState<ShotFilters>({
     beanId: null,
@@ -49,7 +50,13 @@ export function HistoryTab({ onEdited }: HistoryTabProps) {
       ) : (
         <div className="flex flex-col gap-3">
           {filteredShots.map((shot, i) => (
-            <ShotCard key={shot.id} shot={shot} index={i} onEdited={onEdited} />
+            <ShotCard
+              key={shot.id}
+              shot={shot}
+              index={i}
+              onEdited={onEdited}
+              onCopied={onCopied}
+            />
           ))}
         </div>
       )}
